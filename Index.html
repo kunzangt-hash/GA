@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Engineer Attendance System</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; max-width: 500px; margin: auto; background: #f4f7f6; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        select, button { width: 100%; padding: 12px; margin: 10px 0; border-radius: 5px; border: 1px solid #ccc; font-size: 16px; }
+        #video { width: 100%; border-radius: 5px; background: #000; }
+        #canvas { display: none; }
+        .btn-in { background: #28a745; color: white; border: none; font-weight: bold; }
+        .btn-out { background: #dc3545; color: white; border: none; font-weight: bold; }
+        .status { font-size: 0.9em; color: #666; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Attendance Portal</h2>
+    
+    <label>Engineer Name</label>
+    <select id="engineerName">
+        <option value="Karun">Karun</option>
+        <option value="Sanjit">Sanjit</option>
+        <option value="Shekhar">Shekhar</option>
+        <option value="Sujata">Sujata</option>
+    </select>
+
+    <label>Current Location</label>
+    <select id="worksite">
+        <option value="Khotokha">Khotokha</option>
+        <option value="Gyalpoizhing">Gyalpoizhing</option>
+        <option value="Pemathang">Pemathang</option>
+        <option value="Jamtsholing">Jamtsholing</option>
+    </select>
+
+    <video id="video" autoplay playsinline></video>
+    <canvas id="canvas"></canvas>
+    
+    <button type="button" class="btn-in" onclick="submitAttendance('Check-In')">Check-In</button>
+    <button type="button" class="btn-out" onclick="submitAttendance('Check-Out')">Check-Out</button>
+    
+    <p id="statusMsg" class="status">Waiting for input...</p>
+</div>
+
+<script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const statusMsg = document.getElementById('statusMsg');
+    const SCRIPT_URL = https://script.google.com/macros/s/AKfycbxBjCg7E7A6XrGhIRdf7u9U3PAiYp2_rSjOeWBBJLTrWZeqRP9la2dKueFCTFjSyfBthA/exec; // PASTE YOUR URL HERE
+
+    // Start Camera
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
+        .then(stream => { video.srcObject = stream; })
+        .catch(err => { statusMsg.innerText = "Camera error: " + err; });
+
+    async function submitAttendance(type) {
+        statusMsg.innerText = "Capturing location and photo...";
+        
+        // 1. Get Geolocation
+        if (!navigator.geolocation) {
+            alert("Geolocation not supported");
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(async (position) => {
+            const coords = `${position.coords.latitude}, ${position.coords.longitude}`;
+            
+            // 2. Capture Photo from Video stream
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const photoData = canvas.toDataURL('image/jpeg', 0.5); // Compressed Base64
+
+            // 3. Prepare Data
+            const payload = {
+                name: document.getElementById('engineerName').value,
+                worksite: document.getElementById('worksite').value,
+                type: type,
+                location: coords,
+                photo: photoData
+            };
+
+            // 4. Send to Google Sheets
+            try {
+                statusMsg.innerText = "Uploading to Google Sheets...";
+                const response = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                
+                if (response.ok) {
+                    statusMsg.innerText = "Success! Attendance recorded.";
+                    alert(`${type} successful for ${payload.name}`);
+                }
+            } catch (error) {
+                statusMsg.innerText = "Error: " + error;
+            }
+        }, (err) => {
+            statusMsg.innerText = "Location Error: " + err.message;
+        });
+    }
+</script>
+
+</body>
+</html>
